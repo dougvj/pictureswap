@@ -26,7 +26,6 @@ Uint32 getLastTransitionTime(PictureSwap* ps) {
 }
 
 int renderImages(PictureSwap* ps) {
-    srand(time(NULL));
     int current_image_w, current_image_h;
     int next_image_w, next_image_h;
     SDL_QueryTexture(ps->current_image, NULL, NULL, &current_image_w, &current_image_h);
@@ -108,10 +107,12 @@ void loadNextImage(PictureSwap* ps, char* next_image) {
 
 void startPictureSwap(const char* dir, unsigned int time) {
 
+    srand(time(NULL));
     PictureSwap* ps = malloc(sizeof(PictureSwap));
     loadFiles(ps, dir);
     if (SDL_Init(SDL_INIT_VIDEO) < 0) {
         fprintf(stderr, "Couldn't initialize SDL: %s\n", SDL_GetError());
+	exit(1);
     }
     IMG_Init(IMG_INIT_JPG|IMG_INIT_PNG|IMG_INIT_TIF);
     SDL_DisplayMode mode;
@@ -121,7 +122,8 @@ void startPictureSwap(const char* dir, unsigned int time) {
     ps->display_h = mode.h;
     if (SDL_CreateWindowAndRenderer(mode.w, mode.h, SDL_WINDOW_FULLSCREEN,
                                                &(ps->window), &(ps->renderer))) {
-        fprintf(stderr, "Couldn't create window and renderer: %s", SDL_GetError());
+        fprintf(stderr, "Couldn't create window and renderer: %s\n", SDL_GetError());
+	exit(1);
     }
     SDL_SetRenderDrawBlendMode(ps->renderer, SDL_BLENDMODE_BLEND);
     SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "1");

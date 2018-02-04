@@ -1,5 +1,5 @@
-LDFLAGS=-lSDL2 -lSDL2_image
-CFLAGS= -MMD -g 
+LDFLAGS=`sdl2-config --cflags --libs` -lSDL2_image
+CFLAGS= -MMD -g `sdl2-config --cflags --libs`  
 EXECUTABLE=pictureswap
 
 
