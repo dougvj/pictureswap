@@ -102,10 +102,8 @@ void loadNextImage(PictureSwap* ps, char* next_image) {
         SDL_DestroyTexture(ps->current_image);
     }
     ps->current_image = ps->next_image;
-    SDL_Surface* image = IMG_Load(next_image);
-    ps->next_image = SDL_CreateTextureFromSurface(ps->renderer, image);
-    SDL_SetTextureAlphaMod(ps->next_image, SDL_BLENDMODE_BLEND);
-    SDL_FreeSurface(image);
+    ps->next_image = IMG_LoadTexture(ps->renderer, next_image);
+    SDL_SetTextureBlendMode(ps->next_image, SDL_BLENDMODE_BLEND);
 }
 
 void startPictureSwap(const char* dir, unsigned int time) {
@@ -125,6 +123,7 @@ void startPictureSwap(const char* dir, unsigned int time) {
                                                &(ps->window), &(ps->renderer))) {
         fprintf(stderr, "Couldn't create window and renderer: %s", SDL_GetError());
     }
+    SDL_SetRenderDrawBlendMode(ps->renderer, SDL_BLENDMODE_BLEND);
     SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "1");
     SDL_Event event;
     ps->next_image = NULL;
