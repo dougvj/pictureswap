@@ -479,8 +479,8 @@ void startPictureSwap(const char* dir, unsigned int delay_time, unsigned int tra
         int load_next_image = renderImages(ps);
         SDL_RenderPresent(ps->renderer);
         if (load_next_image) {
-            loadNextImage(ps, getNextImage(ps));
             ps->last_cycle_time = SDL_GetTicks();
+            loadNextImage(ps, getNextImage(ps));
         }
         SDL_PollEvent(&event);
     } while (event.type != SDL_QUIT);
