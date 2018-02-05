@@ -1,125 +1,45 @@
 #include <SDL2/SDL.h>
 #include <SDL2/SDL_image.h>
 #include "dirwalker.h"
+#include "pictureswap.h"
 #include <time.h>
 
+#define MAX(a, b) a > b ? b : a
+#define MIN(a, b) b > a ? b : a
+
+
 typedef struct {
-    unsigned int time;
-    char** files;
-    int num_files;
+    unsigned int delay_time;
+    unsigned int transition_time;
+    char** images;
+    int num_images;
+    int next_img_mode;
+    int next_image_file;
     SDL_Window* window;
     SDL_Renderer* renderer;
     SDL_Texture* current_image;
     SDL_Texture* next_image;
     int display_w, display_h;
-    Uint32 last_transition_time;
+    Uint32 last_cycle_time;
     int transition_type;
 } PictureSwap;
 
-int type_num = 7;
+#define NUM_TYPES 7
 
-void loadFiles(PictureSwap* ps, const char* dir) {
-    ps->num_files = 0;
-    ps->files = walkDir(dir);
-    for(; ps->files[ps->num_files] != 0; ps->num_files++);
+void loadImages(PictureSwap* ps, const char* dir) {
+    ps->num_images = 0;
+    ps->images = walkDir(dir);
+    for(; ps->images[ps->num_images] != 0; ps->num_images++);
+    ps->next_image_file = ps->num_images;
+    fprintf(stderr, "Found %u images\n", ps->num_images);
 }
 
-Uint32 getLastTransitionTime(PictureSwap* ps) {
-    return SDL_GetTicks() - ps->last_transition_time;
-}
-
-int renderImages(PictureSwap* ps) {
-    int current_image_w, current_image_h;
-    SDL_QueryTexture(ps->current_image, NULL, NULL, &current_image_w, &current_image_h);
-    //Last transition time is the time in ms since our last transition
-    Uint32 last_transition_time = getLastTransitionTime(ps);
-    //Total time is the time we have to show an image
-    Uint32 total_time = ps->time * 1000;
-    //This is the number of milliseconds since the last transition. You can
-    //use it to
-
-    SDL_Rect src, dst;
-    //How this works is the src and dst has x, y, w, h and you fill the src
-    //with the section you want to grab from the src image and the dst is the
-    //area on the display you want to put that section, so you can map
-    //pixels arbitrarily. Note that the w and h shoudl have the same ratio
-    //to not distort
-
-    // //This grabs the entire image
-    src.x = 0;
-    src.y = 0;
-    src.w = current_image_w; // Grab the whole image, image_x and image_y are the image size
-    src.h = current_image_h;
-
-    // //Note that this is going to be distorted. We need to find the offsets to maintin aspect ratio
-    // //This puts it to the entire display
-    dst.x = 0;
-    dst.y = 0;
-    setAspectRatio(ps, &src, &dst);
-
-    //This just makes the current image show only
-    SDL_RenderCopy(ps->renderer, ps->current_image, &src, &dst);
-
-    switch (ps->transition_type) {
-        case 6:
-            aspectRatio(ps, last_transition_time, total_time);
-            break;
-        case 1:
-            shiftInUp(ps, last_transition_time, total_time);
-            break;
-        case 2:
-            shiftInLeft(ps, last_transition_time, total_time);
-            break;
-        case 3:
-            shiftInRight(ps, last_transition_time, total_time);
-            break;
-        case 4:
-            spinInFromCenter(ps, last_transition_time, total_time);
-            break;
-        case 5:
-            shiftInDown(ps, last_transition_time, total_time);
-            break;
-       case 0:
-            boomerangIn(ps, last_transition_time, total_time);
-            break;
-        default:
-            SDL_RenderCopy(ps->renderer, ps->next_image, &src, &dst);
-            break;
-    }
-    
-    //If the last transition time is greater than the time set by the user on the command line
-    if (last_transition_time > total_time) {
-        ps->transition_type = rand() % type_num;
-        return 1; //We return 1 to indicate the next image should become the current image
-    } else
-        return 0;
-}
-
-void aspectRatio(PictureSwap* ps, Uint32 last_transition_time, Uint32 total_time) {
-    SDL_Rect src, dst;
-    int next_image_w, next_image_h;
-    SDL_QueryTexture(ps->next_image, NULL, NULL, &next_image_w, &next_image_h);
-    src.x = 0;
-    src.y = 0;
-    //If we are in the last second, render our second image
-    if (last_transition_time > total_time - 1000) {
-        //Okay now we set the source and destination for the next image
-        //(if we want to fade it for transistions for example)
-        src.w = next_image_w;
-        src.h = next_image_h;
-        //Calculate the scale
-        //Our scale is whatever percentage of time we are in the last second before transition
-        double scale = (last_transition_time - (total_time - 1000)) / 1000.0;
-        
-        //This puts the image at a si
-        dst.x = 0;
-        dst.y = 0;
-        setAspectRatio(ps, &src, &dst);
-        int transparency = 255;
-        //Transparancy doesn't seem to work for me, but here it is
-        SDL_SetTextureAlphaMod(ps->next_image, transparency);
-        double angle = 360;
-        SDL_RenderCopyEx(ps->renderer, ps->next_image, &src, &dst, angle, NULL, SDL_FLIP_NONE);
+void shuffleImages(PictureSwap* ps) {
+    for (int i = 0; i < ps->num_images; i++) {
+    int swap_target = rand() % ps->num_images;
+    char* image_swap = ps->images[swap_target];
+        ps->images[swap_target] = ps->images[i];
+    ps->images[i] = image_swap;
     }
 }
 
@@ -135,302 +55,419 @@ void setAspectRatio(PictureSwap* ps, SDL_Rect* src, SDL_Rect* dst) {
     }
 }
 
-void spinInFromCenter(PictureSwap* ps, Uint32 last_transition_time, Uint32 total_time) {
+void aspectRatio(PictureSwap* ps, SDL_Texture* image,  double scale) {
     SDL_Rect src, dst;
     int next_image_w, next_image_h;
-    SDL_QueryTexture(ps->next_image, NULL, NULL, &next_image_w, &next_image_h);
+    SDL_QueryTexture(image, NULL, NULL, &next_image_w, &next_image_h);
     src.x = 0;
     src.y = 0;
     //If we are in the last second, render our second image
-    if (last_transition_time > total_time - 1000) {
-        //Okay now we set the source and destination for the next image
-        //(if we want to fade it for transistions for example)
-        src.w = next_image_w;
-        src.h = next_image_h;
-        //Calculate the scale
-        //Our scale is whatever percentage of time we are in the last second before transition
-        double scale = (last_transition_time - (total_time - 1000)) / 1000.0;
-        //This puts the image at a si
-        dst.x = ps->display_w / 2 - (ps->display_w * scale / 2);
-        dst.y = ps->display_h / 2 - (ps->display_h * scale / 2);
-        dst.w = ps->display_w  * scale;
-        dst.h = ps->display_h  * scale;
-        int transparency = 255 * scale;
-        //Transparancy doesn't seem to work for me, but here it is
-        SDL_SetTextureAlphaMod(ps->next_image, transparency);
-        double angle = 360 * scale;
-        SDL_RenderCopyEx(ps->renderer, ps->next_image, &src, &dst, angle, NULL, SDL_FLIP_NONE);
-    }
+    //Okay now we set the source and destination for the next image
+    //(if we want to fade it for transistions for example)
+    src.w = next_image_w;
+    src.h = next_image_h;
+    //Calculate the scale
+    //Our scale is whatever percentage of time we are in the last second before transition
+    //This puts the image at a si
+    dst.x = 0;
+    dst.y = 0;
+    setAspectRatio(ps, &src, &dst);
+    int transparency = 255;
+    //Transparancy doesn't seem to work for me, but here it is
+    SDL_SetTextureAlphaMod(image, transparency);
+    double angle = 360;
+    SDL_RenderCopyEx(ps->renderer, image, &src, &dst, angle, NULL, SDL_FLIP_NONE);
 }
 
-void checkerIn(PictureSwap* ps, Uint32 last_transition_time, Uint32 total_time) {
+void spinInFromCenter(PictureSwap* ps, SDL_Texture* image,  double scale) {
     SDL_Rect src, dst;
     int next_image_w, next_image_h;
-    SDL_QueryTexture(ps->next_image, NULL, NULL, &next_image_w, &next_image_h);
+    SDL_QueryTexture(image, NULL, NULL, &next_image_w, &next_image_h);
     src.x = 0;
     src.y = 0;
     //If we are in the last second, render our second image
-    if (last_transition_time > total_time - 1000) {
-        //Okay now we set the source and destination for the next image
-        //(if we want to fade it for transistions for example)
-        src.w = next_image_w;
-        src.h = next_image_h;
-        //Calculate the scale
-        //Our scale is whatever percentage of time we are in the last second before transition
-        double scale = (last_transition_time - (total_time - 1000)) / 1000.0;
-        //This puts the image at a si
-        dst.x = ps->display_w / 2 - (ps->display_w * scale / 2);
-        dst.y = ps->display_h / 2 - (ps->display_h * scale / 2);
-        dst.w = ps->display_w  * scale;
-        dst.h = ps->display_h  * scale;
-        int transparency = 255 * scale;
-        //Transparancy doesn't seem to work for me, but here it is
-        SDL_SetTextureAlphaMod(ps->next_image, transparency);
-        double angle = 360 * scale;
-        SDL_RenderCopyEx(ps->renderer, ps->next_image, &src, &dst, angle, NULL, SDL_FLIP_NONE);
-    }
+    //Okay now we set the source and destination for the next image
+    //(if we want to fade it for transistions for example)
+    src.w = next_image_w;
+    src.h = next_image_h;
+    //Calculate the scale
+    //Our scale is whatever percentage of time we are in the last second before transition
+
+    //This puts the image at a si
+    dst.x = ps->display_w / 2 - (ps->display_w * scale / 2);
+    dst.y = ps->display_h / 2 - (ps->display_h * scale / 2);
+    dst.w = ps->display_w  * scale;
+    dst.h = ps->display_h  * scale;
+    int transparency = 255 * scale;
+    //Transparancy doesn't seem to work for me, but here it is
+    SDL_SetTextureAlphaMod(image, transparency);
+    double angle = 360 * scale;
+    SDL_RenderCopyEx(ps->renderer, image, &src, &dst, angle, NULL, SDL_FLIP_NONE);
 }
 
-void phaseIn(PictureSwap* ps, Uint32 last_transition_time, Uint32 total_time) {
+void checkerIn(PictureSwap* ps, SDL_Texture* image,  double scale) {
     SDL_Rect src, dst;
     int next_image_w, next_image_h;
-    SDL_QueryTexture(ps->next_image, NULL, NULL, &next_image_w, &next_image_h);
+    SDL_QueryTexture(image, NULL, NULL, &next_image_w, &next_image_h);
     src.x = 0;
     src.y = 0;
     //If we are in the last second, render our second image
-    if (last_transition_time > total_time - 1000) {
-        //Okay now we set the source and destination for the next image
-        //(if we want to fade it for transistions for example)
-        src.w = next_image_w;
-        src.h = next_image_h;
-        //Calculate the scale
-        //Our scale is whatever percentage of time we are in the last second before transition
-        double scale = (last_transition_time - (total_time - 1000)) / 1000.0;
-        //This puts the image at a si
-        dst.x = ps->display_w / 2 - (ps->display_w * scale / 2);
-        dst.y = ps->display_h / 2 - (ps->display_h * scale / 2);
-        dst.w = ps->display_w  * scale;
-        dst.h = ps->display_h  * scale;
-        int transparency = 255 * scale;
-        //Transparancy doesn't seem to work for me, but here it is
-        SDL_SetTextureAlphaMod(ps->next_image, transparency);
-        double angle = 360 * scale;
-        SDL_RenderCopyEx(ps->renderer, ps->next_image, &src, &dst, angle, NULL, SDL_FLIP_NONE);
-    }
+    //Okay now we set the source and destination for the next image
+    //(if we want to fade it for transistions for example)
+    src.w = next_image_w;
+    src.h = next_image_h;
+    //Calculate the scale
+    //Our scale is whatever percentage of time we are in the last second before transition
+    //This puts the image at a si
+    dst.x = ps->display_w / 2 - (ps->display_w * scale / 2);
+    dst.y = ps->display_h / 2 - (ps->display_h * scale / 2);
+    dst.w = ps->display_w  * scale;
+    dst.h = ps->display_h  * scale;
+    int transparency = 255 * scale;
+    //Transparancy doesn't seem to work for me, but here it is
+    SDL_SetTextureAlphaMod(image, transparency);
+    double angle = 360 * scale;
+    SDL_RenderCopyEx(ps->renderer, image, &src, &dst, angle, NULL, SDL_FLIP_NONE);
 }
 
-void fadeIn(PictureSwap* ps, Uint32 last_transition_time, Uint32 total_time) {
+void phaseIn(PictureSwap* ps, SDL_Texture* image,  double scale) {
     SDL_Rect src, dst;
     int next_image_w, next_image_h;
-    SDL_QueryTexture(ps->next_image, NULL, NULL, &next_image_w, &next_image_h);
+    SDL_QueryTexture(image, NULL, NULL, &next_image_w, &next_image_h);
     src.x = 0;
     src.y = 0;
     //If we are in the last second, render our second image
-    if (last_transition_time > total_time - 1000) {
-        //Okay now we set the source and destination for the next image
-        //(if we want to fade it for transistions for example)
-        src.w = next_image_w;
-        src.h = next_image_h;
-        //Calculate the scale
-        //Our scale is whatever percentage of time we are in the last second before transition
-        double scale = (last_transition_time - (total_time - 1000)) / 1000.0;
-        //This puts the image at a si
-        dst.x = ps->display_w - (ps->display_w);
-        dst.y = ps->display_h - (ps->display_h);
-        dst.w = ps->display_w  ;
-        dst.h = ps->display_h  ;
-        int transparency = 255 * scale;
-        //Transparancy doesn't seem to work for me, but here it is
-        SDL_SetTextureAlphaMod(ps->next_image, transparency);
-        double angle = 360;
-        SDL_RenderCopyEx(ps->renderer, ps->next_image, &src, &dst, angle, NULL, SDL_FLIP_NONE);
-    }
+    //Okay now we set the source and destination for the next image
+    //(if we want to fade it for transistions for example)
+    src.w = next_image_w;
+    src.h = next_image_h;
+    //Calculate the scale
+    //Our scale is whatever percentage of time we are in the last second before transition
+    //This puts the image at a si
+    dst.x = ps->display_w / 2 - (ps->display_w * scale / 2);
+    dst.y = ps->display_h / 2 - (ps->display_h * scale / 2);
+    dst.w = ps->display_w  * scale;
+    dst.h = ps->display_h  * scale;
+    int transparency = 255 * scale;
+    //Transparancy doesn't seem to work for me, but here it is
+    SDL_SetTextureAlphaMod(image, transparency);
+    double angle = 360 * scale;
+    SDL_RenderCopyEx(ps->renderer, image, &src, &dst, angle, NULL, SDL_FLIP_NONE);
 }
 
-void shiftInUp(PictureSwap* ps, Uint32 last_transition_time, Uint32 total_time) {
+void fadeIn(PictureSwap* ps, SDL_Texture* image,  double scale) {
     SDL_Rect src, dst;
     int next_image_w, next_image_h;
-    SDL_QueryTexture(ps->next_image, NULL, NULL, &next_image_w, &next_image_h);
+    SDL_QueryTexture(image, NULL, NULL, &next_image_w, &next_image_h);
     src.x = 0;
     src.y = 0;
     //If we are in the last second, render our second image
-    if (last_transition_time > total_time - 1000) {
-        //Okay now we set the source and destination for the next image
-        //(if we want to fade it for transistions for example)
-        src.w = next_image_w;
-        src.h = next_image_h;
-        //Calculate the scale
-        //Our scale is whatever percentage of time we are in the last second before transition
-        double scale = (last_transition_time - (total_time - 1000)) / 1000.0;
-        //This puts the image at a si
-        dst.x = ps->display_w - (ps->display_w);
-        dst.y = ps->display_h - (ps->display_h * scale);
-        dst.w = ps->display_w  ;
-        dst.h = ps->display_h  ;
-        int transparency = 255 * scale;
-        //Transparancy doesn't seem to work for me, but here it is
-        SDL_SetTextureAlphaMod(ps->next_image, transparency);
-        double angle = 360;
-        SDL_RenderCopyEx(ps->renderer, ps->next_image, &src, &dst, angle, NULL, SDL_FLIP_NONE);
-    }
+    //Okay now we set the source and destination for the next image
+    //(if we want to fade it for transistions for example)
+    src.w = next_image_w;
+    src.h = next_image_h;
+    //This puts the image at a si
+    dst.x = ps->display_w - (ps->display_w);
+    dst.y = ps->display_h - (ps->display_h);
+    dst.w = ps->display_w  ;
+    dst.h = ps->display_h  ;
+    int transparency = 255 * scale;
+    //Transparancy doesn't seem to work for me, but here it is
+    SDL_SetTextureAlphaMod(image, transparency);
+    double angle = 360;
+    SDL_RenderCopyEx(ps->renderer, image, &src, &dst, angle, NULL, SDL_FLIP_NONE);
 }
 
-void shiftInRight(PictureSwap* ps, Uint32 last_transition_time, Uint32 total_time) {
+void shiftInUp(PictureSwap* ps, SDL_Texture* image,  double scale) {
     SDL_Rect src, dst;
     int next_image_w, next_image_h;
-    SDL_QueryTexture(ps->next_image, NULL, NULL, &next_image_w, &next_image_h);
+    SDL_QueryTexture(image, NULL, NULL, &next_image_w, &next_image_h);
     src.x = 0;
     src.y = 0;
-    //If we are in the last second, render our second image
-    if (last_transition_time > total_time - 1000) {
-        //Okay now we set the source and destination for the next image
-        //(if we want to fade it for transistions for example)
-        src.w = next_image_w;
-        src.h = next_image_h;
-        //Calculate the scale
-        //Our scale is whatever percentage of time we are in the last second before transition
-        double scale = (last_transition_time - (total_time - 1000)) / 1000.0;
-        //This puts the image at a si
-        dst.x = ps->display_w - (ps->display_w * scale);
-        dst.y = ps->display_h - (ps->display_h);
-        dst.w = ps->display_w  ;
-        dst.h = ps->display_h  ;
-        int transparency = 255 * scale;
-        //Transparancy doesn't seem to work for me, but here it is
-        SDL_SetTextureAlphaMod(ps->next_image, transparency);
-        double angle = 360;
-        SDL_RenderCopyEx(ps->renderer, ps->next_image, &src, &dst, angle, NULL, SDL_FLIP_NONE);
-    }
+    //Okay now we set the source and destination for the next image
+    //(if we want to fade it for transistions for example)
+    src.w = next_image_w;
+    src.h = next_image_h;
+    //Calculate the scale
+    //Our scale is whatever percentage of time we are in the last second before transition
+    dst.x = ps->display_w - (ps->display_w);
+    dst.y = ps->display_h - (ps->display_h * scale);
+    dst.w = ps->display_w  ;
+    dst.h = ps->display_h  ;
+    int transparency = 255 * scale;
+    //Transparancy doesn't seem to work for me, but here it is
+    SDL_SetTextureAlphaMod(image, transparency);
+    double angle = 360;
+    SDL_RenderCopyEx(ps->renderer, image, &src, &dst, angle, NULL, SDL_FLIP_NONE);
 }
 
-void shiftInDown(PictureSwap* ps, Uint32 last_transition_time, Uint32 total_time) {
+void shiftInRight(PictureSwap* ps, SDL_Texture* image,  double scale) {
     SDL_Rect src, dst;
     int next_image_w, next_image_h;
-    SDL_QueryTexture(ps->next_image, NULL, NULL, &next_image_w, &next_image_h);
+    SDL_QueryTexture(image, NULL, NULL, &next_image_w, &next_image_h);
     src.x = 0;
     src.y = 0;
     //If we are in the last second, render our second image
-    if (last_transition_time > total_time - 1000) {
-        //Okay now we set the source and destination for the next image
-        //(if we want to fade it for transistions for example)
-        src.w = next_image_w;
-        src.h = next_image_h;
-        //Calculate the scale
-        //Our scale is whatever percentage of time we are in the last second before transition
-        double scale = (last_transition_time - (total_time - 1000)) / 1000.0;
-        //This puts the image at a si
-        dst.x = (ps->display_w) - (ps->display_w);
-        dst.y = (ps->display_h * scale) - (ps->display_h);
-        dst.w = ps->display_w  ;
-        dst.h = ps->display_h  ;
-        int transparency = 255 * scale;
-        //Transparancy doesn't seem to work for me, but here it is
-        SDL_SetTextureAlphaMod(ps->next_image, transparency);
-        double angle = 360;
-        SDL_RenderCopyEx(ps->renderer, ps->next_image, &src, &dst, angle, NULL, SDL_FLIP_NONE);
-    }
+    //Okay now we set the source and destination for the next image
+    //(if we want to fade it for transistions for example)
+    src.w = next_image_w;
+    src.h = next_image_h;
+    //Calculate the scale
+    //Our scale is whatever percentage of time we are in the last second before transition
+    //This puts the image at a si
+    dst.x = ps->display_w - (ps->display_w * scale);
+    dst.y = ps->display_h - (ps->display_h);
+    dst.w = ps->display_w  ;
+    dst.h = ps->display_h  ;
+    int transparency = 255 * scale;
+    //Transparancy doesn't seem to work for me, but here it is
+    SDL_SetTextureAlphaMod(image, transparency);
+    double angle = 360;
+    SDL_RenderCopyEx(ps->renderer, image, &src, &dst, angle, NULL, SDL_FLIP_NONE);
 }
 
-void shiftInLeft(PictureSwap* ps, Uint32 last_transition_time, Uint32 total_time) {
+void shiftInDown(PictureSwap* ps, SDL_Texture* image,  double scale) {
     SDL_Rect src, dst;
     int next_image_w, next_image_h;
-    SDL_QueryTexture(ps->next_image, NULL, NULL, &next_image_w, &next_image_h);
+    SDL_QueryTexture(image, NULL, NULL, &next_image_w, &next_image_h);
     src.x = 0;
     src.y = 0;
     //If we are in the last second, render our second image
-    if (last_transition_time > total_time - 1000) {
-        //Okay now we set the source and destination for the next image
-        //(if we want to fade it for transistions for example)
-        src.w = next_image_w;
-        src.h = next_image_h;
-        //Calculate the scale
-        //Our scale is whatever percentage of time we are in the last second before transition
-        double scale = (last_transition_time - (total_time - 1000)) / 1000.0;
-        //This puts the image at a si
-        dst.x = (ps->display_w * scale) - (ps->display_w);
-        dst.y = (ps->display_h) - (ps->display_h);
-        dst.w = ps->display_w  ;
-        dst.h = ps->display_h  ;
-        int transparency = 255 * scale;
-        //Transparancy doesn't seem to work for me, but here it is
-        SDL_SetTextureAlphaMod(ps->next_image, transparency);
-        double angle = 360;
-        SDL_RenderCopyEx(ps->renderer, ps->next_image, &src, &dst, angle, NULL, SDL_FLIP_NONE);
-    }
+    //Okay now we set the source and destination for the next image
+    //(if we want to fade it for transistions for example)
+    src.w = next_image_w;
+    src.h = next_image_h;
+    //Calculate the scale
+    //Our scale is whatever percentage of time we are in the last second before transition
+    //This puts the image at a si
+    dst.x = (ps->display_w) - (ps->display_w);
+    dst.y = (ps->display_h * scale) - (ps->display_h);
+    dst.w = ps->display_w  ;
+    dst.h = ps->display_h  ;
+    int transparency = 255 * scale;
+    //Transparancy doesn't seem to work for me, but here it is
+    SDL_SetTextureAlphaMod(image, transparency);
+    double angle = 360;
+    SDL_RenderCopyEx(ps->renderer, image, &src, &dst, angle, NULL, SDL_FLIP_NONE);
 }
 
-void boomerangIn(PictureSwap* ps, Uint32 last_transition_time, Uint32 total_time) {
+void shiftInLeft(PictureSwap* ps, SDL_Texture* image,  double scale) {
     SDL_Rect src, dst;
     int next_image_w, next_image_h;
-    SDL_QueryTexture(ps->next_image, NULL, NULL, &next_image_w, &next_image_h);
+    SDL_QueryTexture(image, NULL, NULL, &next_image_w, &next_image_h);
     src.x = 0;
     src.y = 0;
     //If we are in the last second, render our second image
-    if (last_transition_time > total_time - 1000) {
-        //Okay now we set the source and destination for the next image
-        //(if we want to fade it for transistions for example)
-        src.w = next_image_w;
-        src.h = next_image_h;
-        //Calculate the scale
-        //Our scale is whatever percentage of time we are in the last second before transition
-        double scale = (last_transition_time - (total_time - 1000)) / 1000.0;
-        if (scale > 1) scale = 1;
-        double angle = 360 * scale;
-        //This puts the image at a si
-        dst.x = (ps->display_w / 2 - (ps->display_w * scale / 2)) * log(last_transition_time) * scale;
-        dst.y = (ps->display_h / 2 - (ps->display_h * scale / 2)) * cos(total_time) * scale;
-        setAspectRatio(ps, &src, &dst);
-        dst.w *= scale;
-        dst.h *= scale;
-        int transparency = 255;
-        //Transparancy doesn't seem to work for me, but here it is
-        SDL_SetTextureAlphaMod(ps->next_image, transparency);
-        SDL_RenderCopyEx(ps->renderer, ps->next_image, &src, &dst, angle, NULL, SDL_FLIP_NONE);
+    //Okay now we set the source and destination for the next image
+    //(if we want to fade it for transistions for example)
+    src.w = next_image_w;
+    src.h = next_image_h;
+    //This puts the image at a si
+    dst.x = (ps->display_w * scale) - (ps->display_w);
+    dst.y = (ps->display_h) - (ps->display_h);
+    dst.w = ps->display_w  ;
+    dst.h = ps->display_h  ;
+    int transparency = 255 * scale;
+    //Transparancy doesn't seem to work for me, but here it is
+    SDL_SetTextureAlphaMod(image, transparency);
+    double angle = 360;
+    SDL_RenderCopyEx(ps->renderer, image, &src, &dst, angle, NULL, SDL_FLIP_NONE);
+}
+
+
+void boomerangIn(PictureSwap* ps, SDL_Texture* image,  double scale) {
+    SDL_Rect src, dst;
+    int next_image_w, next_image_h;
+    SDL_QueryTexture(image, NULL, NULL, &next_image_w, &next_image_h);
+    src.x = 0;
+    src.y = 0;
+    //If we are in the last second, render our second image
+    //Okay now we set the source and destination for the next image
+    //(if we want to fade it for transistions for example)
+    src.w = next_image_w;
+    src.h = next_image_h;
+    //Calculate the scale
+    //Our scale is whatever percentage of time we are in the last second before transition
+    double angle = 360 * scale;
+    //This puts the image at a si
+    dst.x = (ps->display_w / 2 - (ps->display_w * scale / 2)) * log(8) * scale;
+    dst.y = (ps->display_h / 2 - (ps->display_h * scale / 2)) * cos(scale * M_PI) * scale;
+    setAspectRatio(ps, &src, &dst);
+    dst.w *= scale;
+    dst.h *= scale;
+    int transparency = 255;
+    //Transparancy doesn't seem to work for me, but here it is
+    SDL_SetTextureAlphaMod(image, transparency);
+    SDL_RenderCopyEx(ps->renderer, image, &src, &dst, angle, NULL, SDL_FLIP_NONE);
+}
+
+
+void renderStill(PictureSwap* ps, SDL_Texture* image) {
+    int current_image_w, current_image_h;
+    SDL_QueryTexture(image, NULL, NULL, &current_image_w, &current_image_h);
+    SDL_Rect src, dst;
+    // //This grabs the entire image
+    src.x = 0;
+    src.y = 0;
+    src.w = current_image_w; // Grab the whole image, image_x and image_y are the image size
+    src.h = current_image_h;
+
+    // //Note that this is going to be distorted. We need to find the offsets to maintin aspect ratio
+    // //This puts it to the entire display
+    dst.x = 0;
+    dst.y = 0;
+    setAspectRatio(ps, &src, &dst);
+
+    //This just makes the current image show only
+    SDL_RenderCopy(ps->renderer, image, &src, &dst);
+}
+
+Uint32 getLastTransitionTime(PictureSwap* ps) {
+    return SDL_GetTicks() - ps->last_cycle_time;
+}
+
+int renderImages(PictureSwap* ps) {
+    //Last transition time is the time in ms since our last transition
+    Uint32 last_cycle_time = getLastTransitionTime(ps);
+    //Total time is the time we have to show an image
+    Uint32 delay_time = ps->delay_time * 1000;
+    Uint32 transition_time = ps->transition_time * 1000;
+    //This is the number of milliseconds since the last transition. You can
+    //use it to
+
+    if (last_cycle_time > delay_time - transition_time) {
+        double scale = (last_cycle_time - (delay_time - transition_time)) / (double)transition_time;
+        scale = MAX(scale, 1.0);
+        double inverse_scale = 1.0 - scale;
+        //Animate the exit of the current image
+        switch (ps->transition_type) {
+            case 6:
+                aspectRatio(ps, ps->current_image, inverse_scale);
+                break;
+            case 1:
+                shiftInUp(ps, ps->current_image, inverse_scale);
+                break;
+            case 2:
+                shiftInLeft(ps, ps->current_image, inverse_scale);
+                break;
+            case 3:
+                shiftInRight(ps, ps->current_image, inverse_scale);
+                break;
+            case 4:
+                spinInFromCenter(ps, ps->current_image, inverse_scale);
+                break;
+            case 5:
+                shiftInDown(ps, ps->current_image, inverse_scale);
+                break;
+           case 0:
+                boomerangIn(ps, ps->current_image, inverse_scale);
+                break;
+        }
+        
+        switch (ps->transition_type) {
+            case 6:
+                aspectRatio(ps, ps->next_image, scale);
+                break;
+            case 1:
+                shiftInUp(ps, ps->next_image, scale);
+                break;
+            case 2:
+                shiftInLeft(ps, ps->next_image, scale);
+                break;
+            case 3:
+                shiftInRight(ps, ps->next_image, scale);
+                break;
+            case 4:
+                spinInFromCenter(ps, ps->next_image, scale);
+                break;
+            case 5:
+                shiftInDown(ps, ps->next_image, scale);
+                break;
+           case 0:
+                boomerangIn(ps, ps->next_image, scale);
+                break;
+        }
+    } else {
+        renderStill(ps, ps->current_image);
     }
+    
+    //If the last transition time is greater than the time set by the user on the command line
+    if (last_cycle_time > delay_time) {
+        ps->transition_type = rand() % NUM_TYPES;
+        return 1; //We return 1 to indicate the next image should become the current image
+    } else
+        return 0;
 }
 
 char* getNextImage(PictureSwap* ps) {
+    int which;
+    if (ps->next_img_mode == MODE_RANDOM) {
     //This just randomly grabs the next image. Is that what we want?
-    int which = rand() % ps->num_files;
-    return ps->files[which];
+        which = rand() % ps->num_images;
+    } else {
+    if (ps->next_image_file == ps->num_images) {
+        ps->next_image_file = 0;
+        if (ps->next_img_mode == MODE_SHUFFLE)
+                shuffleImages(ps);
+    }
+        which = ps->next_image_file++;
+    }
+    return ps->images[which];
 }
 
 
+
+#define MAX_RPI_TEXTURE 2048
+
 void loadNextImage(PictureSwap* ps, char* next_image) {
+    fprintf(stderr, "Loading image to texture: %s\n", next_image);
     if (ps->current_image) {
         SDL_DestroyTexture(ps->current_image);
     }
     ps->current_image = ps->next_image;
+#ifdef RPI
+    char convert_cmd[1024];
+    snprintf(convert_cmd, 1024, "convert \"%s\" -resize %ux%u\\> /tmp/next.bmp", next_image, MAX_RPI_TEXTURE, MAX_RPI_TEXTURE);
+    system(convert_cmd);
+    next_image = "/tmp/next.bmp";
+#endif
     ps->next_image = IMG_LoadTexture(ps->renderer, next_image);
+    if (!ps->next_image) {
+        fprintf(stderr, "Unable to create texture from image. %s\n", IMG_GetError());
+    exit(1);
+    }
     SDL_SetTextureBlendMode(ps->next_image, SDL_BLENDMODE_BLEND);
 }
 
-void startPictureSwap(const char* dir, unsigned int delay_time) {
-
+void startPictureSwap(const char* dir, unsigned int delay_time, unsigned int transition_time, int next_img_mode) {
     srand(time(NULL));
     PictureSwap* ps = malloc(sizeof(PictureSwap));
-    loadFiles(ps, dir);
+    loadImages(ps, dir);
+    ps->next_img_mode = next_img_mode;
     if (SDL_Init(SDL_INIT_VIDEO) < 0) {
         fprintf(stderr, "Couldn't initialize SDL: %s\n", SDL_GetError());
-	exit(1);
+        exit(1);
     }
+    SDL_GL_SetSwapInterval(1);
+    SDL_ShowCursor(SDL_DISABLE);
     IMG_Init(IMG_INIT_JPG|IMG_INIT_PNG|IMG_INIT_TIF);
     SDL_DisplayMode mode;
     SDL_GetCurrentDisplayMode(0, &mode);
-    ps->time = delay_time;
+    ps->next_img_mode = next_img_mode; 
+    ps->delay_time = delay_time;
+    ps->transition_time = transition_time;
     ps->display_w = mode.w;
     ps->display_h = mode.h;
     if (SDL_CreateWindowAndRenderer(mode.w, mode.h, SDL_WINDOW_FULLSCREEN,
                                                &(ps->window), &(ps->renderer))) {
         fprintf(stderr, "Couldn't create window and renderer: %s\n", SDL_GetError());
-	exit(1);
+    exit(1);
     }
     SDL_SetRenderDrawBlendMode(ps->renderer, SDL_BLENDMODE_BLEND);
     SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "1");
     SDL_Event event;
-    ps->next_image = NULL;
     ps->current_image = NULL;
-    ps->transition_type = rand() % type_num;
+    ps->transition_type = rand() % NUM_TYPES;
     //Now we load the first two images
     loadNextImage(ps, getNextImage(ps));
     loadNextImage(ps, getNextImage(ps));
@@ -441,9 +478,8 @@ void startPictureSwap(const char* dir, unsigned int delay_time) {
         int load_next_image = renderImages(ps);
         SDL_RenderPresent(ps->renderer);
         if (load_next_image) {
-            char* next_image = getNextImage(ps);
-            loadNextImage(ps, next_image);
-            ps->last_transition_time = SDL_GetTicks();
+            loadNextImage(ps, getNextImage(ps));
+            ps->last_cycle_time = SDL_GetTicks();
         }
         SDL_PollEvent(&event);
     } while (event.type != SDL_QUIT);

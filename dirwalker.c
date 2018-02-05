@@ -39,7 +39,9 @@ char** walkDir(const char* dir) {
     files_list_size = 64;
     current_file = 0;
     files_list = malloc(sizeof(char*) * files_list_size);
-    ftw(dir, _walk, 256);
+    if(ftw(dir, _walk, 2048)) {
+    	perror("DIR Walker");
+    }
     files_list[current_file] = 0;
     return files_list;
 }
