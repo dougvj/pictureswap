@@ -471,6 +471,7 @@ void startPictureSwap(const char* dir, unsigned int delay_time, unsigned int tra
     //Now we load the first two images
     loadNextImage(ps, getNextImage(ps));
     loadNextImage(ps, getNextImage(ps));
+    ps->last_cycle_time = SDL_GetTicks();
 
     do {
         SDL_SetRenderDrawColor(ps->renderer, 0x00, 0x00, 0x00, 0x00);
