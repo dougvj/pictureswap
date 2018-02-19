@@ -43,16 +43,18 @@ void shuffleImages(PictureSwap* ps) {
     }
 }
 
-void setAspectRatio(PictureSwap* ps, SDL_Rect* src, SDL_Rect* dst) {
+void setAspectRatioAndCenter(PictureSwap* ps, SDL_Rect* src, SDL_Rect* dst) {
     double imageAspect = src->h / (double)src->w;
     double screenAspect = ps->display_h / (double)ps->display_w;
-    if(imageAspect > screenAspect) { 
+    if(imageAspect > screenAspect) {
         dst->h = ps->display_h;
         dst->w = ps->display_w * screenAspect/imageAspect;
     } else {
         dst->w = ps->display_w;
         dst->h = ps->display_h * imageAspect/screenAspect;
     }
+    dst->x = (ps->display_w - dst->w) / 2;
+    dst->y = (ps->display_h - dst->h) / 2;
 }
 
 void aspectRatio(PictureSwap* ps, SDL_Texture* image,  double scale) {
@@ -71,7 +73,7 @@ void aspectRatio(PictureSwap* ps, SDL_Texture* image,  double scale) {
     //This puts the image at a si
     dst.x = 0;
     dst.y = 0;
-    setAspectRatio(ps, &src, &dst);
+    setAspectRatioAndCenter(ps, &src, &dst);
     int transparency = 255;
     //Transparancy doesn't seem to work for me, but here it is
     SDL_SetTextureAlphaMod(image, transparency);
@@ -98,6 +100,7 @@ void spinInFromCenter(PictureSwap* ps, SDL_Texture* image,  double scale) {
     dst.y = ps->display_h / 2 - (ps->display_h * scale / 2);
     dst.w = ps->display_w  * scale;
     dst.h = ps->display_h  * scale;
+    setAspectRatioAndCenter(ps, &src, &dst);
     int transparency = 255 * scale;
     //Transparancy doesn't seem to work for me, but here it is
     SDL_SetTextureAlphaMod(image, transparency);
@@ -123,6 +126,7 @@ void checkerIn(PictureSwap* ps, SDL_Texture* image,  double scale) {
     dst.y = ps->display_h / 2 - (ps->display_h * scale / 2);
     dst.w = ps->display_w  * scale;
     dst.h = ps->display_h  * scale;
+    setAspectRatioAndCenter(ps, &src, &dst);
     int transparency = 255 * scale;
     //Transparancy doesn't seem to work for me, but here it is
     SDL_SetTextureAlphaMod(image, transparency);
@@ -148,6 +152,7 @@ void phaseIn(PictureSwap* ps, SDL_Texture* image,  double scale) {
     dst.y = ps->display_h / 2 - (ps->display_h * scale / 2);
     dst.w = ps->display_w  * scale;
     dst.h = ps->display_h  * scale;
+    setAspectRatioAndCenter(ps, &src, &dst);
     int transparency = 255 * scale;
     //Transparancy doesn't seem to work for me, but here it is
     SDL_SetTextureAlphaMod(image, transparency);
@@ -171,6 +176,7 @@ void fadeIn(PictureSwap* ps, SDL_Texture* image,  double scale) {
     dst.y = ps->display_h - (ps->display_h);
     dst.w = ps->display_w  ;
     dst.h = ps->display_h  ;
+    setAspectRatioAndCenter(ps, &src, &dst);
     int transparency = 255 * scale;
     //Transparancy doesn't seem to work for me, but here it is
     SDL_SetTextureAlphaMod(image, transparency);
@@ -194,6 +200,7 @@ void shiftInUp(PictureSwap* ps, SDL_Texture* image,  double scale) {
     dst.y = ps->display_h - (ps->display_h * scale);
     dst.w = ps->display_w  ;
     dst.h = ps->display_h  ;
+    setAspectRatioAndCenter(ps, &src, &dst);
     int transparency = 255 * scale;
     //Transparancy doesn't seem to work for me, but here it is
     SDL_SetTextureAlphaMod(image, transparency);
@@ -219,6 +226,7 @@ void shiftInRight(PictureSwap* ps, SDL_Texture* image,  double scale) {
     dst.y = ps->display_h - (ps->display_h);
     dst.w = ps->display_w  ;
     dst.h = ps->display_h  ;
+    setAspectRatioAndCenter(ps, &src, &dst);
     int transparency = 255 * scale;
     //Transparancy doesn't seem to work for me, but here it is
     SDL_SetTextureAlphaMod(image, transparency);
@@ -244,6 +252,7 @@ void shiftInDown(PictureSwap* ps, SDL_Texture* image,  double scale) {
     dst.y = (ps->display_h * scale) - (ps->display_h);
     dst.w = ps->display_w  ;
     dst.h = ps->display_h  ;
+    setAspectRatioAndCenter(ps, &src, &dst);
     int transparency = 255 * scale;
     //Transparancy doesn't seem to work for me, but here it is
     SDL_SetTextureAlphaMod(image, transparency);
@@ -267,6 +276,7 @@ void shiftInLeft(PictureSwap* ps, SDL_Texture* image,  double scale) {
     dst.y = (ps->display_h) - (ps->display_h);
     dst.w = ps->display_w  ;
     dst.h = ps->display_h  ;
+    setAspectRatioAndCenter(ps, &src, &dst);
     int transparency = 255 * scale;
     //Transparancy doesn't seem to work for me, but here it is
     SDL_SetTextureAlphaMod(image, transparency);
@@ -292,7 +302,7 @@ void boomerangIn(PictureSwap* ps, SDL_Texture* image,  double scale) {
     //This puts the image at a si
     dst.x = (ps->display_w / 2 - (ps->display_w * scale / 2)) * log(8) * scale;
     dst.y = (ps->display_h / 2 - (ps->display_h * scale / 2)) * cos(scale * M_PI) * scale;
-    setAspectRatio(ps, &src, &dst);
+    setAspectRatioAndCenter(ps, &src, &dst);
     dst.w *= scale;
     dst.h *= scale;
     int transparency = 255;
@@ -316,7 +326,7 @@ void renderStill(PictureSwap* ps, SDL_Texture* image) {
     // //This puts it to the entire display
     dst.x = 0;
     dst.y = 0;
-    setAspectRatio(ps, &src, &dst);
+    setAspectRatioAndCenter(ps, &src, &dst);
 
     //This just makes the current image show only
     SDL_RenderCopy(ps->renderer, image, &src, &dst);
@@ -363,7 +373,7 @@ int renderImages(PictureSwap* ps) {
                 boomerangIn(ps, ps->current_image, inverse_scale);
                 break;
         }
-        
+
         switch (ps->transition_type) {
             case 6:
                 aspectRatio(ps, ps->next_image, scale);
@@ -390,7 +400,7 @@ int renderImages(PictureSwap* ps) {
     } else {
         renderStill(ps, ps->current_image);
     }
-    
+
     //If the last transition time is greater than the time set by the user on the command line
     if (last_cycle_time > delay_time) {
         ps->transition_type = rand() % NUM_TYPES;
@@ -453,7 +463,7 @@ void startPictureSwap(const char* dir, unsigned int delay_time, unsigned int tra
     IMG_Init(IMG_INIT_JPG|IMG_INIT_PNG|IMG_INIT_TIF);
     SDL_DisplayMode mode;
     SDL_GetCurrentDisplayMode(0, &mode);
-    ps->next_img_mode = next_img_mode; 
+    ps->next_img_mode = next_img_mode;
     ps->delay_time = delay_time;
     ps->transition_time = transition_time;
     ps->display_w = mode.w;
