@@ -24,7 +24,7 @@ typedef struct {
     int transition_type;
 } PictureSwap;
 
-#define NUM_TYPES 7
+#define NUM_TYPES 6
 
 void loadImages(PictureSwap* ps, const char* dir) {
     ps->num_images = 0;
@@ -437,7 +437,7 @@ void loadNextImage(PictureSwap* ps, char* next_image) {
     ps->current_image = ps->next_image;
 #ifdef RPI
     char convert_cmd[1024];
-    snprintf(convert_cmd, 1024, "convert \"%s\" -resize %ux%u\\> /tmp/next.bmp", next_image, MAX_RPI_TEXTURE, MAX_RPI_TEXTURE);
+    snprintf(convert_cmd, 1024, "convert \"%s\" -auto-orient -resize %ux%u\\> /tmp/next.bmp", next_image, MAX_RPI_TEXTURE, MAX_RPI_TEXTURE);
     system(convert_cmd);
     next_image = "/tmp/next.bmp";
 #endif
