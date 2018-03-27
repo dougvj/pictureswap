@@ -53,8 +53,8 @@ void setAspectRatioAndCenter(PictureSwap* ps, SDL_Rect* src, SDL_Rect* dst) {
         dst->w = ps->display_w;
         dst->h = ps->display_h * imageAspect/screenAspect;
     }
-    dst->x = (ps->display_w - dst->w) / 2;
-    dst->y = (ps->display_h - dst->h) / 2;
+    dst->x = dst->x + (ps->display_w - dst->w) / 2;
+    dst->y = dst->y + (ps->display_h - dst->h) / 2;
 }
 
 void aspectRatio(PictureSwap* ps, SDL_Texture* image,  double scale) {
@@ -393,7 +393,7 @@ int renderImages(PictureSwap* ps) {
             case 5:
                 shiftInDown(ps, ps->next_image, scale);
                 break;
-           case 0:
+            case 0:
                 boomerangIn(ps, ps->next_image, scale);
                 break;
         }
