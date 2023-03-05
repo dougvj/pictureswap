@@ -12,7 +12,7 @@ static void _realloc() {
     files_list = realloc(files_list, sizeof(char*) * files_list_size);
 }
 
-static int _walk(const char* path, const struct stat *sb, int typeflag) {
+static int _walk(const char* path, const struct stat __attribute__((unused)) *sb, int typeflag) {
     fprintf(stderr, "%s\n", path);
     if (typeflag == FTW_F) {
         char* ext = strchr(path, '.');
