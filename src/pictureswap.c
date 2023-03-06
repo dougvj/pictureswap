@@ -3,6 +3,8 @@
 #include <SDL2/SDL.h>
 #include <SDL2/SDL_image.h>
 #include <time.h>
+#include <fcntl.h>
+#include <unistd.h>
 
 #define MAX(a, b) a > b ? b : a
 #define MIN(a, b) b > a ? b : a
@@ -470,12 +472,25 @@ void loadNextImage(PictureSwap* ps, char* next_image)
   }
   ps->current_image = ps->next_image;
 #ifdef RPI
-  char convert_cmd[1024];
-  snprintf(convert_cmd, 1024,
-      "convert \"%s\" -auto-orient -resize %ux%u\\> /tmp/next.bmp", next_image,
-      MAX_RPI_TEXTURE, MAX_RPI_TEXTURE);
-  system(convert_cmd);
-  next_image = "/tmp/next.bmp";
+  char* resized_img;
+  asprintf(&resized_img, "%s.resized.jpeg", next_image);
+  // Check if file exists
+  //
+  if (access(resized_img, F_OK) != 0) {
+    fprintf(stderr, "Resizing image to %s\n", resized_img);
+    char* convert_cmd;
+    asprintf(&convert_cmd,
+        "convert \"%s\" -auto-orient -resize %ux%u\\> \"%s\"", next_image,
+        MAX_RPI_TEXTURE, MAX_RPI_TEXTURE, resized_img);
+    system(convert_cmd);
+    free(convert_cmd);
+    // Changne permissions
+    char * cmd;
+    asprintf(&cmd, "chmod 777 \"%s\"", resized_img);
+    system(cmd);
+    free(cmd);
+  }
+  next_image = resized_img;
 #endif
   ps->next_image = IMG_LoadTexture(ps->renderer, next_image);
   if (!ps->next_image) {
@@ -484,6 +499,9 @@ void loadNextImage(PictureSwap* ps, char* next_image)
     exit(1);
   }
   SDL_SetTextureBlendMode(ps->next_image, SDL_BLENDMODE_BLEND);
+#ifdef RPI
+  free(resized_img);
+#endif
 }
 
 void startPictureSwap(const char* dir, unsigned int delay_time,
