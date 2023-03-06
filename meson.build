@@ -13,7 +13,7 @@ endif
 cc = meson.get_compiler('c')
 dependencies = [
   dependency('sdl2'),
-  dependency('sdl2_image'),
+  dependency('SDL2_image'),
   dependency('gl'),
   cc.find_library('m')
 ]
@@ -28,7 +28,7 @@ sources = files([
 includes = ['src']
 
 
-executable('photoswap',
+executable('pictureswap',
   sources,
   dependencies: dependencies,
   include_directories: includes,
