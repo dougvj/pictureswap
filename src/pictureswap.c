@@ -472,25 +472,36 @@ void loadNextImage(PictureSwap* ps, char* next_image)
   }
   ps->current_image = ps->next_image;
 #ifdef RPI
-  char* resized_img;
-  asprintf(&resized_img, "%s.resized.jpeg", next_image);
-  // Check if file exists
-  //
-  if (access(resized_img, F_OK) != 0) {
-    fprintf(stderr, "Resizing image to %s\n", resized_img);
-    char* convert_cmd;
-    asprintf(&convert_cmd,
-        "convert \"%s\" -auto-orient -resize %ux%u\\> \"%s\"", next_image,
-        MAX_RPI_TEXTURE, MAX_RPI_TEXTURE, resized_img);
-    system(convert_cmd);
-    free(convert_cmd);
-    // Changne permissions
-    char * cmd;
-    asprintf(&cmd, "chmod 777 \"%s\"", resized_img);
-    system(cmd);
-    free(cmd);
+  char* resized_img = NULL;
+  size_t len = strlen(next_image);
+  if (len > 13 && strcmp(&(next_image[len - 13]), ".resized.jpeg") != 0) {
+      asprintf(&resized_img, "%s.resized.jpeg", next_image);
+      // Check if file exists
+      //
+      if (access(resized_img, F_OK) != 0) {
+        fprintf(stderr, "Resizing image to %s\n", resized_img);
+        char* convert_cmd;
+        asprintf(&convert_cmd,
+            "convert \"%s\" -auto-orient -resize %ux%u\\> \"%s\"", next_image,
+            MAX_RPI_TEXTURE, MAX_RPI_TEXTURE, resized_img);
+        system(convert_cmd);
+        free(convert_cmd);
+	fprintf(stderr, "Resize Complete\n");
+        // Changne permissions
+        char * cmd;
+        asprintf(&cmd, "chmod 777 \"%s\"", resized_img);
+        int ret = system(cmd);
+        free(cmd);
+        if (ret == 0) {
+            asprintf(&cmd, "rm -f \"%s\"", next_image);
+            system(cmd);
+            free(cmd);
+        }
+      }
+      next_image = resized_img;
+  } else {
+      fprintf(stderr, "Skipping resize\n");
   }
-  next_image = resized_img;
 #endif
   ps->next_image = IMG_LoadTexture(ps->renderer, next_image);
   if (!ps->next_image) {
