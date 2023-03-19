@@ -1,10 +1,10 @@
 #include "pictureswap.h"
-#include "dirwalker.h"
 #include <SDL2/SDL.h>
 #include <SDL2/SDL_image.h>
-#include <time.h>
 #include <fcntl.h>
+#include <time.h>
 #include <unistd.h>
+#include "dirwalker.h"
 
 #define MAX(a, b) a > b ? b : a
 #define MIN(a, b) b > a ? b : a
@@ -27,8 +27,7 @@ typedef struct {
 
 #define NUM_TYPES 6
 
-void loadImages(PictureSwap* ps, const char* dir)
-{
+void loadImages(PictureSwap* ps, const char* dir) {
   ps->num_images = 0;
   ps->images = walkDir(dir);
   for (; ps->images[ps->num_images] != 0; ps->num_images++)
@@ -37,8 +36,7 @@ void loadImages(PictureSwap* ps, const char* dir)
   fprintf(stderr, "Found %u images\n", ps->num_images);
 }
 
-void shuffleImages(PictureSwap* ps)
-{
+void shuffleImages(PictureSwap* ps) {
   for (int i = 0; i < ps->num_images; i++) {
     int swap_target = rand() % ps->num_images;
     char* image_swap = ps->images[swap_target];
@@ -47,8 +45,7 @@ void shuffleImages(PictureSwap* ps)
   }
 }
 
-void setAspectRatioAndCenter(PictureSwap* ps, SDL_Rect* src, SDL_Rect* dst)
-{
+void setAspectRatioAndCenter(PictureSwap* ps, SDL_Rect* src, SDL_Rect* dst) {
   double imageAspect = src->h / (double)src->w;
   double screenAspect = ps->display_h / (double)ps->display_w;
   if (imageAspect > screenAspect) {
@@ -62,9 +59,9 @@ void setAspectRatioAndCenter(PictureSwap* ps, SDL_Rect* src, SDL_Rect* dst)
   dst->y = dst->y + (ps->display_h - dst->h) / 2;
 }
 
-void aspectRatio(
-    PictureSwap* ps, SDL_Texture* image, double __attribute((unused)) scale)
-{
+void aspectRatio(PictureSwap* ps,
+                 SDL_Texture* image,
+                 double __attribute((unused)) scale) {
   SDL_Rect src, dst;
   int next_image_w, next_image_h;
   SDL_QueryTexture(image, NULL, NULL, &next_image_w, &next_image_h);
@@ -85,12 +82,10 @@ void aspectRatio(
   // Transparancy doesn't seem to work for me, but here it is
   SDL_SetTextureAlphaMod(image, transparency);
   double angle = 360;
-  SDL_RenderCopyEx(
-      ps->renderer, image, &src, &dst, angle, NULL, SDL_FLIP_NONE);
+  SDL_RenderCopyEx(ps->renderer, image, &src, &dst, angle, NULL, SDL_FLIP_NONE);
 }
 
-void spinInFromCenter(PictureSwap* ps, SDL_Texture* image, double scale)
-{
+void spinInFromCenter(PictureSwap* ps, SDL_Texture* image, double scale) {
   SDL_Rect src, dst;
   int next_image_w, next_image_h;
   SDL_QueryTexture(image, NULL, NULL, &next_image_w, &next_image_h);
@@ -115,12 +110,10 @@ void spinInFromCenter(PictureSwap* ps, SDL_Texture* image, double scale)
   // Transparancy doesn't seem to work for me, but here it is
   SDL_SetTextureAlphaMod(image, transparency);
   double angle = 360 * scale;
-  SDL_RenderCopyEx(
-      ps->renderer, image, &src, &dst, angle, NULL, SDL_FLIP_NONE);
+  SDL_RenderCopyEx(ps->renderer, image, &src, &dst, angle, NULL, SDL_FLIP_NONE);
 }
 
-void checkerIn(PictureSwap* ps, SDL_Texture* image, double scale)
-{
+void checkerIn(PictureSwap* ps, SDL_Texture* image, double scale) {
   SDL_Rect src, dst;
   int next_image_w, next_image_h;
   SDL_QueryTexture(image, NULL, NULL, &next_image_w, &next_image_h);
@@ -143,12 +136,10 @@ void checkerIn(PictureSwap* ps, SDL_Texture* image, double scale)
   // Transparancy doesn't seem to work for me, but here it is
   SDL_SetTextureAlphaMod(image, transparency);
   double angle = 360 * scale;
-  SDL_RenderCopyEx(
-      ps->renderer, image, &src, &dst, angle, NULL, SDL_FLIP_NONE);
+  SDL_RenderCopyEx(ps->renderer, image, &src, &dst, angle, NULL, SDL_FLIP_NONE);
 }
 
-void phaseIn(PictureSwap* ps, SDL_Texture* image, double scale)
-{
+void phaseIn(PictureSwap* ps, SDL_Texture* image, double scale) {
   SDL_Rect src, dst;
   int next_image_w, next_image_h;
   SDL_QueryTexture(image, NULL, NULL, &next_image_w, &next_image_h);
@@ -171,12 +162,10 @@ void phaseIn(PictureSwap* ps, SDL_Texture* image, double scale)
   // Transparancy doesn't seem to work for me, but here it is
   SDL_SetTextureAlphaMod(image, transparency);
   double angle = 360 * scale;
-  SDL_RenderCopyEx(
-      ps->renderer, image, &src, &dst, angle, NULL, SDL_FLIP_NONE);
+  SDL_RenderCopyEx(ps->renderer, image, &src, &dst, angle, NULL, SDL_FLIP_NONE);
 }
 
-void fadeIn(PictureSwap* ps, SDL_Texture* image, double scale)
-{
+void fadeIn(PictureSwap* ps, SDL_Texture* image, double scale) {
   SDL_Rect src, dst;
   int next_image_w, next_image_h;
   SDL_QueryTexture(image, NULL, NULL, &next_image_w, &next_image_h);
@@ -197,12 +186,10 @@ void fadeIn(PictureSwap* ps, SDL_Texture* image, double scale)
   // Transparancy doesn't seem to work for me, but here it is
   SDL_SetTextureAlphaMod(image, transparency);
   double angle = 360;
-  SDL_RenderCopyEx(
-      ps->renderer, image, &src, &dst, angle, NULL, SDL_FLIP_NONE);
+  SDL_RenderCopyEx(ps->renderer, image, &src, &dst, angle, NULL, SDL_FLIP_NONE);
 }
 
-void shiftInUp(PictureSwap* ps, SDL_Texture* image, double scale)
-{
+void shiftInUp(PictureSwap* ps, SDL_Texture* image, double scale) {
   SDL_Rect src, dst;
   int next_image_w, next_image_h;
   SDL_QueryTexture(image, NULL, NULL, &next_image_w, &next_image_h);
@@ -224,12 +211,10 @@ void shiftInUp(PictureSwap* ps, SDL_Texture* image, double scale)
   // Transparancy doesn't seem to work for me, but here it is
   SDL_SetTextureAlphaMod(image, transparency);
   double angle = 360;
-  SDL_RenderCopyEx(
-      ps->renderer, image, &src, &dst, angle, NULL, SDL_FLIP_NONE);
+  SDL_RenderCopyEx(ps->renderer, image, &src, &dst, angle, NULL, SDL_FLIP_NONE);
 }
 
-void shiftInRight(PictureSwap* ps, SDL_Texture* image, double scale)
-{
+void shiftInRight(PictureSwap* ps, SDL_Texture* image, double scale) {
   SDL_Rect src, dst;
   int next_image_w, next_image_h;
   SDL_QueryTexture(image, NULL, NULL, &next_image_w, &next_image_h);
@@ -252,12 +237,10 @@ void shiftInRight(PictureSwap* ps, SDL_Texture* image, double scale)
   // Transparancy doesn't seem to work for me, but here it is
   SDL_SetTextureAlphaMod(image, transparency);
   double angle = 360;
-  SDL_RenderCopyEx(
-      ps->renderer, image, &src, &dst, angle, NULL, SDL_FLIP_NONE);
+  SDL_RenderCopyEx(ps->renderer, image, &src, &dst, angle, NULL, SDL_FLIP_NONE);
 }
 
-void shiftInDown(PictureSwap* ps, SDL_Texture* image, double scale)
-{
+void shiftInDown(PictureSwap* ps, SDL_Texture* image, double scale) {
   SDL_Rect src, dst;
   int next_image_w, next_image_h;
   SDL_QueryTexture(image, NULL, NULL, &next_image_w, &next_image_h);
@@ -280,12 +263,10 @@ void shiftInDown(PictureSwap* ps, SDL_Texture* image, double scale)
   // Transparancy doesn't seem to work for me, but here it is
   SDL_SetTextureAlphaMod(image, transparency);
   double angle = 360;
-  SDL_RenderCopyEx(
-      ps->renderer, image, &src, &dst, angle, NULL, SDL_FLIP_NONE);
+  SDL_RenderCopyEx(ps->renderer, image, &src, &dst, angle, NULL, SDL_FLIP_NONE);
 }
 
-void shiftInLeft(PictureSwap* ps, SDL_Texture* image, double scale)
-{
+void shiftInLeft(PictureSwap* ps, SDL_Texture* image, double scale) {
   SDL_Rect src, dst;
   int next_image_w, next_image_h;
   SDL_QueryTexture(image, NULL, NULL, &next_image_w, &next_image_h);
@@ -306,12 +287,10 @@ void shiftInLeft(PictureSwap* ps, SDL_Texture* image, double scale)
   // Transparancy doesn't seem to work for me, but here it is
   SDL_SetTextureAlphaMod(image, transparency);
   double angle = 360;
-  SDL_RenderCopyEx(
-      ps->renderer, image, &src, &dst, angle, NULL, SDL_FLIP_NONE);
+  SDL_RenderCopyEx(ps->renderer, image, &src, &dst, angle, NULL, SDL_FLIP_NONE);
 }
 
-void boomerangIn(PictureSwap* ps, SDL_Texture* image, double scale)
-{
+void boomerangIn(PictureSwap* ps, SDL_Texture* image, double scale) {
   SDL_Rect src, dst;
   int next_image_w, next_image_h;
   SDL_QueryTexture(image, NULL, NULL, &next_image_w, &next_image_h);
@@ -328,28 +307,26 @@ void boomerangIn(PictureSwap* ps, SDL_Texture* image, double scale)
   double angle = 360 * scale;
   // This puts the image at a si
   dst.x = (ps->display_w / 2 - (ps->display_w * scale / 2)) * log(8) * scale;
-  dst.y = (ps->display_h / 2 - (ps->display_h * scale / 2)) * cos(scale * M_PI)
-      * scale;
+  dst.y = (ps->display_h / 2 - (ps->display_h * scale / 2)) *
+          cos(scale * M_PI) * scale;
   setAspectRatioAndCenter(ps, &src, &dst);
   dst.w *= scale;
   dst.h *= scale;
   int transparency = 255;
   // Transparancy doesn't seem to work for me, but here it is
   SDL_SetTextureAlphaMod(image, transparency);
-  SDL_RenderCopyEx(
-      ps->renderer, image, &src, &dst, angle, NULL, SDL_FLIP_NONE);
+  SDL_RenderCopyEx(ps->renderer, image, &src, &dst, angle, NULL, SDL_FLIP_NONE);
 }
 
-void renderStill(PictureSwap* ps, SDL_Texture* image)
-{
+void renderStill(PictureSwap* ps, SDL_Texture* image) {
   int current_image_w, current_image_h;
   SDL_QueryTexture(image, NULL, NULL, &current_image_w, &current_image_h);
   SDL_Rect src, dst;
   // //This grabs the entire image
   src.x = 0;
   src.y = 0;
-  src.w = current_image_w; // Grab the whole image, image_x and image_y are the
-                           // image size
+  src.w = current_image_w;  // Grab the whole image, image_x and image_y are the
+                            // image size
   src.h = current_image_h;
 
   // //Note that this is going to be distorted. We need to find the offsets to
@@ -363,13 +340,11 @@ void renderStill(PictureSwap* ps, SDL_Texture* image)
   SDL_RenderCopy(ps->renderer, image, &src, &dst);
 }
 
-Uint32 getLastTransitionTime(PictureSwap* ps)
-{
+Uint32 getLastTransitionTime(PictureSwap* ps) {
   return SDL_GetTicks() - ps->last_cycle_time;
 }
 
-int renderImages(PictureSwap* ps)
-{
+int renderImages(PictureSwap* ps) {
   // Last transition time is the time in ms since our last transition
   Uint32 last_cycle_time = getLastTransitionTime(ps);
   // Total time is the time we have to show an image
@@ -379,57 +354,57 @@ int renderImages(PictureSwap* ps)
   // use it to
 
   if (last_cycle_time > delay_time - transition_time) {
-    double scale = (last_cycle_time - (delay_time - transition_time))
-        / (double)transition_time;
+    double scale = (last_cycle_time - (delay_time - transition_time)) /
+                   (double)transition_time;
     scale = MAX(scale, 1.0);
     double inverse_scale = 1.0 - scale;
     // Animate the exit of the current image
     switch (ps->transition_type) {
-    case 6:
-      aspectRatio(ps, ps->current_image, inverse_scale);
-      break;
-    case 1:
-      shiftInUp(ps, ps->current_image, inverse_scale);
-      break;
-    case 2:
-      shiftInLeft(ps, ps->current_image, inverse_scale);
-      break;
-    case 3:
-      shiftInRight(ps, ps->current_image, inverse_scale);
-      break;
-    case 4:
-      spinInFromCenter(ps, ps->current_image, inverse_scale);
-      break;
-    case 5:
-      shiftInDown(ps, ps->current_image, inverse_scale);
-      break;
-    case 0:
-      boomerangIn(ps, ps->current_image, inverse_scale);
-      break;
+      case 6:
+        aspectRatio(ps, ps->current_image, inverse_scale);
+        break;
+      case 1:
+        shiftInUp(ps, ps->current_image, inverse_scale);
+        break;
+      case 2:
+        shiftInLeft(ps, ps->current_image, inverse_scale);
+        break;
+      case 3:
+        shiftInRight(ps, ps->current_image, inverse_scale);
+        break;
+      case 4:
+        spinInFromCenter(ps, ps->current_image, inverse_scale);
+        break;
+      case 5:
+        shiftInDown(ps, ps->current_image, inverse_scale);
+        break;
+      case 0:
+        boomerangIn(ps, ps->current_image, inverse_scale);
+        break;
     }
 
     switch (ps->transition_type) {
-    case 6:
-      aspectRatio(ps, ps->next_image, scale);
-      break;
-    case 1:
-      shiftInUp(ps, ps->next_image, scale);
-      break;
-    case 2:
-      shiftInLeft(ps, ps->next_image, scale);
-      break;
-    case 3:
-      shiftInRight(ps, ps->next_image, scale);
-      break;
-    case 4:
-      spinInFromCenter(ps, ps->next_image, scale);
-      break;
-    case 5:
-      shiftInDown(ps, ps->next_image, scale);
-      break;
-    case 0:
-      boomerangIn(ps, ps->next_image, scale);
-      break;
+      case 6:
+        aspectRatio(ps, ps->next_image, scale);
+        break;
+      case 1:
+        shiftInUp(ps, ps->next_image, scale);
+        break;
+      case 2:
+        shiftInLeft(ps, ps->next_image, scale);
+        break;
+      case 3:
+        shiftInRight(ps, ps->next_image, scale);
+        break;
+      case 4:
+        spinInFromCenter(ps, ps->next_image, scale);
+        break;
+      case 5:
+        shiftInDown(ps, ps->next_image, scale);
+        break;
+      case 0:
+        boomerangIn(ps, ps->next_image, scale);
+        break;
     }
   } else {
     renderStill(ps, ps->current_image);
@@ -439,14 +414,13 @@ int renderImages(PictureSwap* ps)
   // the command line
   if (last_cycle_time > delay_time) {
     ps->transition_type = rand() % NUM_TYPES;
-    return 1; // We return 1 to indicate the next image should become the
-              // current image
+    return 1;  // We return 1 to indicate the next image should become the
+               // current image
   } else
     return 0;
 }
 
-char* getNextImage(PictureSwap* ps)
-{
+char* getNextImage(PictureSwap* ps) {
   int which;
   if (ps->next_img_mode == MODE_RANDOM) {
     // This just randomly grabs the next image. Is that what we want?
@@ -462,10 +436,9 @@ char* getNextImage(PictureSwap* ps)
   return ps->images[which];
 }
 
-#define MAX_RPI_TEXTURE 2048
+#define MAX_RPI_TEXTURE GL_MAX_TEXTURE_SIZE
 
-void loadNextImage(PictureSwap* ps, char* next_image)
-{
+void loadNextImage(PictureSwap* ps, char* next_image) {
   fprintf(stderr, "Loading image to texture: %s\n", next_image);
   if (ps->current_image) {
     SDL_DestroyTexture(ps->current_image);
@@ -474,39 +447,43 @@ void loadNextImage(PictureSwap* ps, char* next_image)
 #ifdef RPI
   char* resized_img = NULL;
   size_t len = strlen(next_image);
-  if (len > 13 && strcmp(&(next_image[len - 13]), ".resized.jpeg") != 0) {
-      asprintf(&resized_img, "%s.resized.jpeg", next_image);
-      // Check if file exists
-      //
-      if (access(resized_img, F_OK) != 0) {
-        fprintf(stderr, "Resizing image to %s\n", resized_img);
-        char* convert_cmd;
-        asprintf(&convert_cmd,
-            "convert \"%s\" -auto-orient -resize %ux%u\\> \"%s\"", next_image,
-            MAX_RPI_TEXTURE, MAX_RPI_TEXTURE, resized_img);
-        system(convert_cmd);
-        free(convert_cmd);
-	fprintf(stderr, "Resize Complete\n");
-        // Changne permissions
-        char * cmd;
-        asprintf(&cmd, "chmod 777 \"%s\"", resized_img);
-        int ret = system(cmd);
+  const char suffix[] = ".resized.jpeg";
+  size_t suffix_len = sizeof(suffix) if (len > suffix_len &&
+                                         strcmp(&(next_image[len - suffix_len]),
+                                                ".resized.jpeg") != 0) {
+    asprintf(&resized_img, "%s.resized.jpeg", next_image);
+    // Check if file exists
+    //
+    if (access(resized_img, F_OK) != 0) {
+      fprintf(stderr, "Resizing image to %s\n", resized_img);
+      char* convert_cmd;
+      asprintf(&convert_cmd,
+               "convert \"%s\" -auto-orient -resize %ux%u\\> \"%s\"",
+               next_image, MAX_RPI_TEXTURE, MAX_RPI_TEXTURE, resized_img);
+      system(convert_cmd);
+      free(convert_cmd);
+      fprintf(stderr, "Resize Complete\n");
+      // Changne permissions
+      char* cmd;
+      asprintf(&cmd, "chmod 777 \"%s\"", resized_img);
+      int ret = system(cmd);
+      free(cmd);
+      if (ret == 0) {
+        asprintf(&cmd, "rm -f \"%s\"", next_image);
+        system(cmd);
         free(cmd);
-        if (ret == 0) {
-            asprintf(&cmd, "rm -f \"%s\"", next_image);
-            system(cmd);
-            free(cmd);
-        }
       }
-      next_image = resized_img;
-  } else {
-      fprintf(stderr, "Skipping resize\n");
+    }
+    next_image = resized_img;
+  }
+  else {
+    fprintf(stderr, "Skipping resize\n");
   }
 #endif
   ps->next_image = IMG_LoadTexture(ps->renderer, next_image);
   if (!ps->next_image) {
-    fprintf(
-        stderr, "Unable to create texture from image. %s\n", IMG_GetError());
+    fprintf(stderr, "Unable to create texture from image. %s\n",
+            IMG_GetError());
     exit(1);
   }
   SDL_SetTextureBlendMode(ps->next_image, SDL_BLENDMODE_BLEND);
@@ -515,9 +492,10 @@ void loadNextImage(PictureSwap* ps, char* next_image)
 #endif
 }
 
-void startPictureSwap(const char* dir, unsigned int delay_time,
-    unsigned int transition_time, int next_img_mode)
-{
+void startPictureSwap(const char* dir,
+                      unsigned int delay_time,
+                      unsigned int transition_time,
+                      int next_img_mode) {
   srand(time(NULL));
   PictureSwap* ps = malloc(sizeof(PictureSwap));
   loadImages(ps, dir);
@@ -537,9 +515,9 @@ void startPictureSwap(const char* dir, unsigned int delay_time,
   ps->display_w = mode.w;
   ps->display_h = mode.h;
   if (SDL_CreateWindowAndRenderer(mode.w, mode.h, SDL_WINDOW_FULLSCREEN,
-          &(ps->window), &(ps->renderer))) {
-    fprintf(
-        stderr, "Couldn't create window and renderer: %s\n", SDL_GetError());
+                                  &(ps->window), &(ps->renderer))) {
+    fprintf(stderr, "Couldn't create window and renderer: %s\n",
+            SDL_GetError());
     exit(1);
   }
   SDL_SetRenderDrawBlendMode(ps->renderer, SDL_BLENDMODE_BLEND);
@@ -562,6 +540,10 @@ void startPictureSwap(const char* dir, unsigned int delay_time,
       loadNextImage(ps, getNextImage(ps));
     }
     SDL_PollEvent(&event);
+    // Check for escape
+    if (event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_ESCAPE) {
+      break;
+    }
   } while (event.type != SDL_QUIT);
   SDL_DestroyTexture(ps->current_image);
   SDL_DestroyTexture(ps->next_image);
