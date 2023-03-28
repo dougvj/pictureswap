@@ -1,12 +1,26 @@
 #ifndef PICTURESWAP_H
 #define PICTURESWAP_H
+#include <stdbool.h>
 
-#define MODE_SHUFFLE 0x0
-#define MODE_RANDOM 0x1
-#define MODE_SEQUENTIAL 0x2
-void startPictureSwap(const char* dir,
-                      unsigned int delay_time,
-                      unsigned int transition_time,
-                      int next_img_mode);
+typedef enum {
+  PS_NEXT_IMAGE_MODE_SHUFFLE,
+  PS_NEXT_IMAGE_MODE_RANDOM,
+  PS_NEXT_IMAGE_MODE_SEQUENTIAL
+} PictureSwapNextImageMode;
+
+const char* PictureSwap_getPictureSwapNextImgModeStr(
+    PictureSwapNextImageMode mode);
+
+typedef struct PictureSwap PictureSwap;
+
+PictureSwap* PictureSwap_create(unsigned int delay_time,
+                                unsigned int transition_time,
+                                PictureSwapNextImageMode next_img_mode);
+
+void PictureSwap_loadImages(PictureSwap* ps, const char* dir);
+
+bool PictureSwap_loop(PictureSwap* ps);
+
+void PictureSwap_delete(PictureSwap* ps);
 
 #endif
