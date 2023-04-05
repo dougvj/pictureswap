@@ -1,6 +1,7 @@
 #include "pictureswap.h"
 #include <SDL2/SDL.h>
 #include <SDL2/SDL_image.h>
+#include <GL/gl.h>
 #include <fcntl.h>
 #include <time.h>
 #include <unistd.h>
@@ -370,12 +371,12 @@ char* getNextImage(PictureSwap* ps) {
 
 #define MAX_RPI_TEXTURE GL_MAX_TEXTURE_SIZE
 
-void loadNextImage(PictureSwap* ps, char* next_image) {
+bool loadNextImage(PictureSwap* ps, char* next_image) {
   fprintf(stderr, "Loading image to texture: %s\n", next_image);
   if (ps->current_image) {
     SDL_DestroyTexture(ps->current_image);
   }
-  ps->current_image = ps->next_image;
+  SDL_Texture* maybe_current_image = ps->next_image;
 #ifdef RPI
   char* resized_img = NULL;
   size_t len = strlen(next_image);
@@ -415,12 +416,14 @@ void loadNextImage(PictureSwap* ps, char* next_image) {
   if (!ps->next_image) {
     fprintf(stderr, "Unable to create texture from image. %s\n",
             IMG_GetError());
-    exit(1);
+    return false;
   }
   SDL_SetTextureBlendMode(ps->next_image, SDL_BLENDMODE_BLEND);
 #ifdef RPI
   free(resized_img);
 #endif
+  ps->current_image = maybe_current_image;
+  return true;
 }
 
 void PictureSwap_loadImages(PictureSwap* ps, const char* dir) {
@@ -432,8 +435,12 @@ void PictureSwap_loadImages(PictureSwap* ps, const char* dir) {
   ps->next_image_file = ps->num_images;
   fprintf(stderr, "Found %u images\n", ps->num_images);
   // Now we load the first two images
-  loadNextImage(ps, getNextImage(ps));
-  loadNextImage(ps, getNextImage(ps));
+  int success = 0;
+  while (success < 2) {
+    if (loadNextImage(ps, getNextImage(ps))) {
+      success++;
+    }
+  }
 }
 
 static const char* PictureSwapNextImageModeStr[] = {
@@ -467,6 +474,7 @@ PictureSwap* PictureSwap_create(unsigned int delay_time,
   ps->transition_time = transition_time;
   ps->display_w = mode.w;
   ps->display_h = mode.h;
+  fprintf(stderr, "Current mode is %ix%i\n", ps->display_w, ps->display_h);
   if (SDL_CreateWindowAndRenderer(mode.w, mode.h, SDL_WINDOW_FULLSCREEN,
                                   &(ps->window), &(ps->renderer))) {
     fprintf(stderr, "Couldn't create window and renderer: %s\n",
@@ -489,7 +497,7 @@ bool PictureSwap_loop(PictureSwap* ps) {
   SDL_RenderPresent(ps->renderer);
   if (load_next_image) {
     ps->last_cycle_time = SDL_GetTicks();
-    loadNextImage(ps, getNextImage(ps));
+    while(!loadNextImage(ps, getNextImage(ps)));
   }
   SDL_PollEvent(&event);
   // Check for escape

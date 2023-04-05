@@ -15,6 +15,7 @@ dependencies = [
   dependency('sdl2'),
   dependency('SDL2_image'),
   dependency('gl'),
+  dependency('threads'),
   cc.find_library('m')
 ]
 
